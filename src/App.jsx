@@ -3,6 +3,7 @@ import { useTimer } from './hooks/useTimer'
 import { useTournament } from './hooks/useTournament'
 import { calcStandings, getWeekStart } from './swiss'
 import { supabase } from './supabase'
+import PublicStatsView from './components/PublicStatsView'
 import { Bar } from 'react-chartjs-2'
 import { Chart as ChartJS, CategoryScale, LinearScale, BarElement, Tooltip } from 'chart.js'
 import { DndContext, useDraggable, useDroppable, PointerSensor, TouchSensor, useSensor, useSensors } from '@dnd-kit/core'
@@ -33,6 +34,7 @@ export default function App() {
   }, [])
 
   if (hash === '#/play') return <PlayerView />
+  if (hash === '#/stats') return <PublicStatsView />
 
   if (!authed) return (
     <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#f5f5f5', fontFamily: 'system-ui' }}>
@@ -73,6 +75,41 @@ export default function App() {
           style={{ width: '100%', padding: '10px', borderRadius: 8, border: 'none', background: '#3C3489', color: 'white', fontSize: 14, fontWeight: 500, cursor: 'pointer' }}>
           Accedi
         </button>
+        <div style={{ borderTop: '0.5px solid #e5e5e5', marginTop: 20, paddingTop: 14, textAlign: 'center' }}>
+          <div style={{ fontSize: 11, color: '#888', marginBottom: 8 }}>Pagine pubbliche</div>
+          <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
+            <a
+              href="#/play"
+              style={{
+                fontSize: 12,
+                fontWeight: 500,
+                color: '#3C3489',
+                textDecoration: 'none',
+                padding: '6px 12px',
+                borderRadius: 8,
+                border: '0.5px solid #d4d0f2',
+                background: '#f5f4fc',
+              }}
+            >
+              ⚔️ Torneo live
+            </a>
+            <a
+              href="#/stats"
+              style={{
+                fontSize: 12,
+                fontWeight: 500,
+                color: '#0F6E56',
+                textDecoration: 'none',
+                padding: '6px 12px',
+                borderRadius: 8,
+                border: '0.5px solid #bfe6d8',
+                background: '#eef9f4',
+              }}
+            >
+              📊 Statistiche &amp; Matrix
+            </a>
+          </div>
+        </div>
       </div>
     </div>
   )
@@ -631,8 +668,11 @@ function PlayerView() {
         <div style={{ width: '90%', maxWidth: 400, height: 6, borderRadius: 3, background: '#222', margin: '8px auto 0' }}>
           <div style={{ height: '100%', borderRadius: 3, background: color, width: `${pct}%`, transition: 'width 1s linear' }} />
         </div>
-        <div style={{ fontSize: 11, marginTop: 6, color: running ? '#1D9E75' : '#888' }}>
-          {running ? '● In corso' : '⏸ In pausa'}
+        <div style={{ fontSize: 11, marginTop: 6, color: running ? '#1D9E75' : '#888', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 12 }}>
+          <span>{running ? '● In corso' : '⏸ In pausa'}</span>
+          <a href="#/stats" style={{ color: '#c4b5fd', textDecoration: 'none', fontWeight: 500 }}>
+            📊 Statistiche &amp; Matrix
+          </a>
         </div>
       </div>
 
@@ -840,7 +880,26 @@ function TimerTab() {
     <div style={{ flex: 1, minWidth: 180 }}>
       <input readOnly value={playUrl} onClick={e => e.target.select()}
         style={{ width: '100%', padding: '8px 12px', borderRadius: 8, border: '0.5px solid #ccc', fontSize: 12 }} />
-      <Btn sm onClick={() => navigator.clipboard.writeText(playUrl)} style={{ marginTop: 8 }}>📋 Copia link</Btn>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
+        <Btn sm onClick={() => navigator.clipboard.writeText(playUrl)}>📋 Copia link</Btn>
+        <a
+          href="#/stats"
+          target="_blank"
+          rel="noreferrer"
+          style={{
+            padding: '5px 10px',
+            borderRadius: 8,
+            border: '0.5px solid #ccc',
+            fontSize: 12,
+            fontWeight: 500,
+            color: '#1a1a1a',
+            textDecoration: 'none',
+            whiteSpace: 'nowrap',
+          }}
+        >
+          📊 Apri statistiche pubbliche
+        </a>
+      </div>
     </div>
   </div>
 </Card>
@@ -1238,8 +1297,51 @@ const importAll = async (e) => {
     ? deckStats
     : deckStats.filter(d => d.games > 4)
 
+  const statsUrl = `${window.location.origin}${window.location.pathname}#/stats`
+
   return (
     <div>
+      <Card title="Condividi statistiche pubbliche">
+        <p style={{ fontSize: 13, color: '#666', marginBottom: 12 }}>
+          Pagina in sola lettura per i giocatori: classifica, statistiche mazzi e giocatori, storico tornei e Winrate Matrix (solo tornei conclusi).
+        </p>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+          <img
+            src={`https://api.qrserver.com/v1/create-qr-code/?size=140x140&data=${encodeURIComponent(statsUrl)}`}
+            alt="QR Statistiche"
+            style={{ borderRadius: 8, border: '0.5px solid #e0e0e0' }}
+          />
+          <div style={{ flex: 1, minWidth: 180 }}>
+            <input
+              readOnly
+              value={statsUrl}
+              onClick={e => e.target.select()}
+              style={{ width: '100%', padding: '8px 12px', borderRadius: 8, border: '0.5px solid #ccc', fontSize: 12, boxSizing: 'border-box' }}
+            />
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
+              <Btn sm onClick={() => navigator.clipboard.writeText(statsUrl)}>📋 Copia link</Btn>
+              <a
+                href="#/stats"
+                target="_blank"
+                rel="noreferrer"
+                style={{
+                  padding: '5px 10px',
+                  borderRadius: 8,
+                  border: '0.5px solid #3C3489',
+                  background: '#3C3489',
+                  color: 'white',
+                  fontSize: 12,
+                  fontWeight: 500,
+                  textDecoration: 'none',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                ↗ Apri in una scheda
+              </a>
+            </div>
+          </div>
+        </div>
+      </Card>
       <Card title="Statistiche globali">
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 8 }}>
           {[['Tornei', counts.tournaments], ['Giocatori', counts.players], ['Mazzi', counts.decks]].map(([l, v]) => (
