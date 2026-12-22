@@ -11,10 +11,11 @@ A web app to organize and manage a series of **Pauper** (Magic: The Gathering) t
 |---|---|
 | **Tournament tab** | Create tournaments, register players & decks, generate Swiss pairings, enter round scores, view live standings, close the tournament |
 | **Timer tab** | Synchronized round clock (start/pause/reset/±minutes) shared in real-time across all connected devices via Supabase Realtime; generates a shareable QR code for players |
-| **Player view** (`#/play`) | Public page (no password) for players — shows the live timer, their table number for the current round, and the full pairing list; players can also self-register before round 1 |
+| **Player view** (`#/play`) | Public page (no password) for players — shows the live timer, their table number for the current round, and the full pairing list; players can also self-register before round 1 with autocomplete for returning names & decks |
 | **Public stats view** (`#/stats`) | Read-only public page (no password) for players — seasonal standings, deck metashare & winrates, per-player stats & head-to-head, finished tournament history, and an interactive Deck vs Deck Winrate Matrix |
 | **Rankings tab** | Season-filtered cumulative leaderboard with per-week drill-down and a Top-5 bar chart |
-| **Stats tab** | Global deck winrates, per-player win rates across all tournaments, tournament history, season management, legacy score import, and full JSON backup/restore |
+| **Stats tab** | Global deck winrates, per-player win rates across all tournaments, tournament history, season management, legacy score import, and full JSON backup/restore (including `seasons`) |
+| **Light / Dark theme** | Toggleable light/dark design system (`localStorage`-persisted) across admin, player view, and public stats |
 
 ---
 
@@ -22,16 +23,28 @@ A web app to organize and manage a series of **Pauper** (Magic: The Gathering) t
 
 ```
 src/
-├── main.jsx              # React entry point
-├── supabase.js           # Supabase client (reads env vars)
-├── swiss.js              # Pure Swiss-pairing & standings logic
-├── stats.js              # Pure analytics & Deck vs Deck Winrate Matrix engine
-├── App.jsx               # Admin UI, login, and PlayerView (#/play)
+├── main.jsx                   # React entry point
+├── index.css                  # Design system CSS variables (light & dark themes)
+├── utils.js                   # Shared formatting & Chart.js theme helpers
+├── supabase.js                # Supabase client (reads env vars)
+├── swiss.js                   # Pure Swiss-pairing & standings logic
+├── stats.js                   # Pure analytics & Deck vs Deck Winrate Matrix engine
+├── App.jsx                    # Hash routing, login screen & lazy-loaded shell
 ├── components/
-│   └── PublicStatsView.jsx  # Read-only public stats & matrix view (#/stats)
+│   ├── FeedbackProvider.jsx   # Toast notifications & custom confirm modal
+│   ├── ui.jsx                 # Shared Card, Row, Btn, ThemeToggle, SuggestionLists, etc.
+│   ├── TournamentTab.jsx      # Admin: tournament management & drag-and-drop pairings
+│   ├── TimerTab.jsx           # Admin: realtime round timer & QR share
+│   ├── StandingsTab.jsx       # Admin: season leaderboard
+│   ├── DatabaseTab.jsx        # Admin: stats, seasons, legacy entries & JSON backup
+│   ├── PlayerView.jsx         # Public player view (#/play)
+│   └── PublicStatsView.jsx    # Read-only public stats & matrix view (#/stats)
 ├── hooks/
-│   ├── useTournament.js  # All tournament CRUD operations
-│   └── useTimer.js       # Realtime-synced round timer
+│   ├── useTournament.js       # All tournament CRUD operations
+│   ├── useTimer.js            # Realtime-synced round timer
+│   ├── useTheme.js            # Light / dark theme state synced with localStorage
+│   ├── useFeedback.js         # Context hook for toasts & confirm dialogs
+│   └── useAutocompleteData.js # Read-only player/deck autocomplete suggestions
 └── assets/
     └── hero.png
 ```
@@ -96,20 +109,20 @@ A custom React hook that owns all tournament data and exposes:
 
 ---
 
-### `src/App.jsx` — UI
+### `src/App.jsx` — Routing & lazy-loaded views
 
-Five React components rendered by the top-level `App`:
+Top-level shell using `React.lazy` + `Suspense` so each route/tab loads on demand:
 
 | Component | Route / tab |
 |---|---|
-| `PlayerView` | `#/play` — public player page |
+| `PlayerView` | `#/play` — public player page (`src/components/PlayerView.jsx`) |
 | `PublicStatsView` | `#/stats` — read-only public stats & Winrate Matrix (`src/components/PublicStatsView.jsx`) |
-| `TournamentTab` | Admin: tournament management |
-| `TimerTab` | Admin: timer controls + QR share |
-| `StandingsTab` | Admin: season leaderboard |
-| `DatabaseTab` | Admin: stats, seasons, backup |
+| `TournamentTab` | Admin: tournament management (`src/components/TournamentTab.jsx`) |
+| `TimerTab` | Admin: timer controls + QR share (`src/components/TimerTab.jsx`) |
+| `StandingsTab` | Admin: season leaderboard (`src/components/StandingsTab.jsx`) |
+| `DatabaseTab` | Admin: stats, seasons, backup incl. `seasons` (`src/components/DatabaseTab.jsx`) |
 
-Shared primitives: `Card`, `Row`, `Btn`, `Empty`, `DraggableName`, `DroppableSlot`, `ScoreSelect`.
+Shared UI primitives live in `src/components/ui.jsx`, and custom toast/confirm dialogs in `src/components/FeedbackProvider.jsx`.
 
 The admin area is protected by a client-side password stored in `sessionStorage`. The password is read from the `VITE_ADMIN_PASSWORD` environment variable (see [Security](#-security) below).
 
@@ -289,16 +302,27 @@ mtg-pauper/
 │   ├── assets/
 │   │   └── hero.png
 │   ├── hooks/
-│   │   ├── useTournament.js   # Tournament CRUD hook
-│   │   └── useTimer.js        # Realtime timer hook
+│   │   ├── useTournament.js      # Tournament CRUD hook
+│   │   ├── useTimer.js           # Realtime timer hook
+│   │   ├── useTheme.js           # Light / dark theme hook
+│   │   ├── useFeedback.js        # Toast & confirm modal hook
+│   │   └── useAutocompleteData.js # Player & deck autocomplete hook
 │   ├── components/
-│   │   └── PublicStatsView.jsx # Read-only public stats & matrix view
-│   ├── App.jsx                # Admin UI, routing & PlayerView
-│   ├── App.css
-│   ├── index.css
+│   │   ├── FeedbackProvider.jsx  # Toasts & confirm modal provider
+│   │   ├── ui.jsx                # Shared UI primitives
+│   │   ├── TournamentTab.jsx     # Admin tournament tab
+│   │   ├── TimerTab.jsx          # Admin timer tab
+│   │   ├── StandingsTab.jsx      # Admin standings tab
+│   │   ├── DatabaseTab.jsx       # Admin stats & backup tab
+│   │   ├── PlayerView.jsx        # Public live player view (#/play)
+│   │   └── PublicStatsView.jsx   # Read-only public stats & matrix (#/stats)
+│   ├── App.jsx                   # Routing, login & lazy shell
+│   ├── index.css                 # Design system CSS variables
 │   ├── main.jsx
-│   ├── stats.js               # Pure stats & Winrate Matrix logic
-│   └── supabase.js            # Supabase client initialisation
+│   ├── stats.js                  # Pure stats & Winrate Matrix logic
+│   ├── swiss.js                  # Pure Swiss-pairing & standings logic
+│   ├── supabase.js               # Supabase client initialisation
+│   └── utils.js                  # Formatting & Chart.js theme helpers
 ├── .env.example               # Environment variable template
 ├── .gitignore
 ├── eslint.config.js
